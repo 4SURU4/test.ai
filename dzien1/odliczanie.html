@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ODLICZANIE // MATRIX</title>
+<style>
+  :root{
+    --g:#00ff66; --g2:#00cc52; --dim:#0a5a2a; --bg:#000;
+    --glow:0 0 6px #00ff66, 0 0 18px #00ff66aa, 0 0 42px #00ff6677;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--g);
+    font-family:"Cascadia Mono","Consolas","Courier New",monospace;overflow-x:hidden}
+  #rain{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:.45}
+  body::after{ /* scanlines + vignette */
+    content:"";position:fixed;inset:0;z-index:3;pointer-events:none;
+    background:
+      repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px),
+      radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.75) 100%);
+  }
+  main{position:relative;z-index:2;min-height:100%;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:2.2rem;padding:2rem 1rem}
+  header{text-align:center}
+  .clock{font-size:clamp(1.1rem,3vw,1.8rem);letter-spacing:.35em;color:var(--g2);text-shadow:var(--glow)}
+  h1{font-size:clamp(.7rem,1.6vw,.95rem);font-weight:400;letter-spacing:.5em;color:var(--dim);margin-top:.4rem;text-transform:uppercase}
+
+  .status{
+    padding:.55rem 1.4rem;border:1px solid var(--g);border-radius:999px;
+    letter-spacing:.3em;font-size:clamp(.8rem,2vw,1.1rem);text-transform:uppercase;
+    text-shadow:var(--glow);box-shadow:0 0 12px #00ff6655, inset 0 0 12px #00ff6633;
+    background:rgba(0,20,8,.6);backdrop-filter:blur(3px);
+  }
+  .status.break{color:#0ff;border-color:#0ff;text-shadow:0 0 6px #0ff,0 0 20px #0ffa;
+    box-shadow:0 0 14px #0ff5, inset 0 0 12px #0ff3;animation:pulse 1.6s ease-in-out infinite}
+  .status.off{color:var(--dim);border-color:var(--dim);text-shadow:none;box-shadow:none}
+  @keyframes pulse{50%{opacity:.55}}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));
+    gap:1.6rem;width:min(1100px,100%)}
+  .card{
+    position:relative;padding:1.6rem 1.2rem 1.8rem;text-align:center;
+    background:linear-gradient(160deg,rgba(0,40,16,.62),rgba(0,8,3,.78));
+    border:1px solid #00ff6655;border-radius:18px;backdrop-filter:blur(4px);
+    box-shadow:0 0 30px #00ff6622, inset 0 0 30px #00ff6611;
+    transition:box-shadow .3s,border-color .3s;
+  }
+  .card:hover{border-color:var(--g);box-shadow:0 0 40px #00ff6655, inset 0 0 36px #00ff6622}
+  .card::before,.card::after{content:"";position:absolute;width:22px;height:22px;border:2px solid var(--g);filter:drop-shadow(0 0 4px var(--g))}
+  .card::before{top:-1px;left:-1px;border-right:0;border-bottom:0;border-top-left-radius:18px}
+  .card::after{bottom:-1px;right:-1px;border-left:0;border-top:0;border-bottom-right-radius:18px}
+  .label{font-size:clamp(.7rem,1.5vw,.9rem);letter-spacing:.4em;color:var(--g2);text-transform:uppercase;margin-bottom:1rem}
+  .digits{font-size:clamp(2.6rem,8.5vw,5.6rem);font-weight:700;letter-spacing:.04em;
+    text-shadow:var(--glow);font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap}
+  .digits .sep{opacity:.9;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .sub{margin-top:1rem;font-size:clamp(.7rem,1.4vw,.85rem);color:var(--dim);letter-spacing:.25em;text-transform:uppercase}
+  .bar{margin-top:1.1rem;height:6px;border-radius:6px;background:#00ff6618;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--g2),var(--g));
+    box-shadow:0 0 12px var(--g);transition:width .5s linear}
+
+  .back{display:none;width:min(1100px,100%);text-align:center;padding:1.4rem 1rem;
+    border:1px dashed #0ff;border-radius:18px;background:rgba(0,25,30,.55);
+    color:#0ff;text-shadow:0 0 6px #0ff,0 0 22px #0ffa;box-shadow:0 0 24px #0ff3}
+  .back .label{color:#0ff}
+  .back .digits{text-shadow:0 0 6px #0ff,0 0 22px #0ffa,0 0 48px #0ff6}
+  body.is-break .back{display:block}
+  body.is-break .card.block-card .label::after{content:" // do powrotu"}
+
+  .plan{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center;width:min(1100px,100%)}
+  .seg{font-size:.78rem;letter-spacing:.12em;padding:.4rem .8rem;border:1px solid var(--dim);border-radius:8px;
+    color:var(--dim);background:rgba(0,0,0,.5);transition:all .3s}
+  .seg.brk{border-style:dashed}
+  .seg.done{opacity:.4;text-decoration:line-through}
+  .seg.now{color:#000;background:var(--g);border-color:var(--g);box-shadow:0 0 18px var(--g);font-weight:700}
+  .seg.brk.now{background:#0ff;border-color:#0ff;box-shadow:0 0 18px #0ff}
+  footer{color:var(--dim);font-size:.7rem;letter-spacing:.3em;text-transform:uppercase}
+  @media (prefers-reduced-motion:reduce){.digits .sep,.status.break{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="rain" aria-hidden="true"></canvas>
+<main>
+  <header>
+    <div class="clock" id="now">--:--:--</div>
+    <h1>// system odliczania //</h1>
+  </header>
+
+  <div class="status" id="status">INICJALIZACJA</div>
+
+  <section class="cards">
+    <div class="card block-card">
+      <div class="label" id="lblBlock">do końca bloku</div>
+      <div class="digits" id="tBlock">00:00:00</div>
+      <div class="sub" id="subBlock">&nbsp;</div>
+      <div class="bar"><i id="barBlock"></i></div>
+    </div>
+    <div class="card">
+      <div class="label">do końca dnia</div>
+      <div class="digits" id="tDay">00:00:00</div>
+      <div class="sub">koniec o 16:00</div>
+      <div class="bar"><i id="barDay"></i></div>
+    </div>
+  </section>
+
+  <section class="back" id="back">
+    <div class="label">godzina powrotu</div>
+    <div class="digits" id="tBack">--:--</div>
+  </section>
+
+  <nav class="plan" id="plan" aria-label="Plan dnia"></nav>
+  <footer>offline // zero zależności</footer>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  // ---- Plan dnia (minuty od północy) ----
+  const m = (h,mi)=>h*60+mi;
+  const SEG = [
+    {n:"Blok 1",   s:m(9,0),   e:m(10,30), brk:false},
+    {n:"Przerwa",  s:m(10,30), e:m(10,40), brk:true},
+    {n:"Blok 2",   s:m(10,40), e:m(12,10), brk:false},
+    {n:"Obiad",    s:m(12,10), e:m(12,50), brk:true},
+    {n:"Blok 3",   s:m(12,50), e:m(14,20), brk:false},
+    {n:"Przerwa",  s:m(14,20), e:m(14,30), brk:true},
+    {n:"Blok 4",   s:m(14,30), e:m(16,0),  brk:false}
+  ];
+  const DAY_S = SEG[0].s*60, DAY_E = SEG[SEG.length-1].e*60;
+
+  const $ = id => document.getElementById(id);
+  const p2 = n => String(n).padStart(2,"0");
+  const hms = sec => { sec=Math.max(0,Math.ceil(sec)); return p2(Math.floor(sec/3600))+":"+p2(Math.floor(sec%3600/60))+":"+p2(sec%60); };
+  const hm = min => p2(Math.floor(min/60))+":"+p2(min%60);
+  // dwukropki migają, cyfry stoją
+  const html = s => s.replace(/:/g,'<span class="sep">:</span>');
+
+  // pasek planu
+  const plan = $("plan");
+  const chips = SEG.map(g=>{
+    const d=document.createElement("div");
+    d.className="seg"+(g.brk?" brk":"");
+    d.textContent=g.n+" "+hm(g.s)+"–"+hm(g.e);
+    plan.appendChild(d); return d;
+  });
+
+  function tick(){
+    const d = new Date();
+    const sec = d.getHours()*3600+d.getMinutes()*60+d.getSeconds()+d.getMilliseconds()/1000;
+    $("now").textContent = p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds());
+
+    const idx = SEG.findIndex(g=> sec>=g.s*60 && sec<g.e*60);
+    const st = $("status"), body = document.body;
+    let blockLeft=0, blockPct=0, dayLeft=0, dayPct=0;
+
+    if(sec<DAY_S){
+      st.textContent="Przed startem"; st.className="status off";
+      $("lblBlock").textContent="do startu dnia";
+      blockLeft=DAY_S-sec; dayLeft=DAY_E-DAY_S;
+      $("subBlock").textContent="start o "+hm(SEG[0].s);
+      body.classList.remove("is-break");
+    } else if(sec>=DAY_E){
+      st.textContent="Koniec dnia"; st.className="status off";
+      $("lblBlock").textContent="do końca bloku";
+      $("subBlock").textContent="do jutra!";
+      dayPct=100; blockPct=100;
+      body.classList.remove("is-break");
+    } else {
+      const g=SEG[idx];
+      blockLeft=g.e*60-sec;
+      blockPct=(sec-g.s*60)/((g.e-g.s)*60)*100;
+      dayLeft=DAY_E-sec;
+      dayPct=(sec-DAY_S)/(DAY_E-DAY_S)*100;
+      if(g.brk){
+        st.textContent=g.n+" // trwa"; st.className="status break";
+        $("lblBlock").textContent="do końca "+(g.n==="Obiad"?"obiadu":"przerwy");
+        $("subBlock").textContent=g.n+" "+hm(g.s)+"–"+hm(g.e);
+        $("tBack").innerHTML=html(hm(g.e));
+        body.classList.add("is-break");
+      } else {
+        st.textContent=g.n+" // w toku"; st.className="status";
+        $("lblBlock").textContent="do końca bloku";
+        $("subBlock").textContent=g.n+" "+hm(g.s)+"–"+hm(g.e);
+        body.classList.remove("is-break");
+      }
+    }
+    $("tBlock").innerHTML=html(hms(blockLeft));
+    $("tDay").innerHTML=html(hms(dayLeft));
+    $("barBlock").style.width=blockPct.toFixed(2)+"%";
+    $("barDay").style.width=dayPct.toFixed(2)+"%";
+    chips.forEach((c,i)=>{
+      c.classList.toggle("now",i===idx);
+      c.classList.toggle("done",sec>=SEG[i].e*60);
+    });
+  }
+  tick(); setInterval(tick,250);
+
+  // ---- Deszcz matrixa (canvas, bez zasobów zewnętrznych) ----
+  const cv=$("rain"), cx=cv.getContext("2d");
+  const CH="アイウエオカキクケコサシスセソタチツテトナニヌネハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789".split("");
+  const FS=16; let cols=0, drops=[];
+  function resize(){
+    cv.width=innerWidth; cv.height=innerHeight;
+    cols=Math.ceil(cv.width/FS);
+    drops=Array.from({length:cols},()=>Math.random()*-50);
+  }
+  addEventListener("resize",resize); resize();
+  const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  function rain(){
+    cx.fillStyle="rgba(0,0,0,.08)"; cx.fillRect(0,0,cv.width,cv.height);
+    cx.font=FS+"px monospace";
+    for(let i=0;i<cols;i++){
+      const y=drops[i]*FS;
+      cx.fillStyle="#bfffd6"; cx.fillText(CH[Math.random()*CH.length|0],i*FS,y);
+      cx.fillStyle="#00ff66"; cx.fillText(CH[Math.random()*CH.length|0],i*FS,y-FS);
+      if(y>cv.height && Math.random()>.975) drops[i]=0;
+      drops[i]+=1;
+    }
+  }
+  if(!still) setInterval(rain,55);
+})();
+</script>
+</body>
+</html>
